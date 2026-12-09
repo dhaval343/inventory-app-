@@ -1,7 +1,12 @@
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
 import { uploadData, getUrl } from 'aws-amplify/storage';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  PutCommand,
+  ScanCommand,
+} from '@aws-sdk/lib-dynamodb';
 
 export interface InventoryItem {
   id: string;
@@ -153,5 +158,19 @@ export async function listInventoryItems(): Promise<InventoryItem[]> {
     return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (error) {
     throw describeAwsError('DynamoDB inventory load', error);
+  }
+}
+
+export async function deleteInventoryItem(id: string): Promise<void> {
+  try {
+    const docClient = await getDocClient();
+    await docClient.send(
+      new DeleteCommand({
+        TableName: tableName,
+        Key: { id },
+      })
+    );
+  } catch (error) {
+    throw describeAwsError('DynamoDB item deletion', error);
   }
 }

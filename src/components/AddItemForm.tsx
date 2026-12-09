@@ -20,7 +20,8 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
   onAddItem,
   isSubmitting,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<string>(categories[0] ?? 'Other');
@@ -57,8 +58,11 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
   const handleClearImage = () => {
     setImagePreview('');
     setPhotoFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = '';
+    }
+    if (galleryInputRef.current) {
+      galleryInputRef.current.value = '';
     }
   };
 
@@ -120,7 +124,7 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
           <span className="input-label">Item Photo</span>
 
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
             id="camera-input"
             type="file"
             accept="image/*"
@@ -128,15 +132,32 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
             onChange={handleImageChange}
             className="sr-only-input"
           />
+          <input
+            ref={galleryInputRef}
+            id="gallery-input"
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            className="sr-only-input"
+          />
 
           {!imagePreview ? (
-            <label htmlFor="camera-input" className="camera-dropzone">
+            <div className="camera-dropzone">
               <Camera size={28} className="camera-icon" />
-              <span className="camera-prompt">Take Photo or Choose Image</span>
+              <span className="camera-prompt">Add a photo of the item</span>
               <span className="camera-hint">
-                Opens device camera on mobile • Local preview ready
+                Take a new photo or choose one from your device
               </span>
-            </label>
+              <div className="preview-actions">
+                <label htmlFor="camera-input" className="secondary-btn">
+                  <Camera size={15} />
+                  <span>Take Photo</span>
+                </label>
+                <label htmlFor="gallery-input" className="secondary-btn">
+                  <span>Choose from Gallery</span>
+                </label>
+              </div>
+            </div>
           ) : (
             <div className="image-preview-box">
               <img
@@ -147,7 +168,10 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
               <div className="preview-actions">
                 <label htmlFor="camera-input" className="secondary-btn">
                   <RefreshCw size={15} />
-                  <span>Retake</span>
+                  <span>Take Another</span>
+                </label>
+                <label htmlFor="gallery-input" className="secondary-btn">
+                  <span>Choose from Gallery</span>
                 </label>
                 <button
                   type="button"

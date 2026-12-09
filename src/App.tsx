@@ -6,6 +6,7 @@ import {
 import '@aws-amplify/ui-react/styles.css';
 import {
   createInventoryItem,
+  deleteInventoryItem,
   listInventoryItems,
   type InventoryItem,
 } from './services/inventoryService';
@@ -105,8 +106,16 @@ export function App({ signOut, user }: WithAuthenticatorProps) {
     }
   };
 
-  const handleDeleteItem = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+  const handleDeleteItem = async (id: string) => {
+    setError(null);
+    try {
+      await deleteInventoryItem(id);
+      setItems((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to delete inventory item.'
+      );
+    }
   };
 
   return (

@@ -5,7 +5,7 @@ import { ItemDetailModal } from './ItemDetailModal';
 
 interface InventoryGridProps {
   items: InventoryItem[];
-  onDeleteItem: (id: string) => void;
+  onDeleteItem: (id: string) => Promise<void>;
   loading?: boolean;
 }
 
@@ -18,6 +18,16 @@ export const InventoryGrid: React.FC<InventoryGridProps> = ({
   loading = false,
 }) => {
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
+
+  const handleDeleteItem = async (id: string) => {
+    setDeletingItemId(id);
+    try {
+      await onDeleteItem(id);
+    } finally {
+      setDeletingItemId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -136,13 +146,18 @@ export const InventoryGrid: React.FC<InventoryGridProps> = ({
                         if (selectedItem?.id === item.id) {
                           setSelectedItem(null);
                         }
-                        onDeleteItem(item.id);
+                        void handleDeleteItem(item.id);
                       }}
                       className="delete-item-btn delete-item-btn-floating"
                       title={`Remove ${item.name}`}
                       aria-label={`Remove ${item.name}`}
+                      disabled={deletingItemId === item.id}
                     >
-                      <Trash2 size={15} />
+                      {deletingItemId === item.id ? (
+                        <span aria-hidden="true">…</span>
+                      ) : (
+                        <Trash2 size={15} />
+                      )}
                     </button>
                   </article>
                 ))}
