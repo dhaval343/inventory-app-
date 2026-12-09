@@ -3,7 +3,7 @@ import { WoodenShelfLogo } from './WoodenShelfLogo';
 import { User, Lock, Eye, EyeOff, ShieldCheck, AlertCircle } from 'lucide-react';
 
 interface SignInProps {
-  onSignIn: () => void;
+  onSignIn: (username: string) => void;
 }
 
 export const SignIn: React.FC<SignInProps> = ({ onSignIn }) => {
@@ -43,8 +43,8 @@ export const SignIn: React.FC<SignInProps> = ({ onSignIn }) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // No backend auth required as per specifications
-    onSignIn();
+    // No backend auth required during Phase 2 local prototyping
+    onSignIn(username.trim() || 'Researcher');
   };
 
   return (
@@ -55,7 +55,7 @@ export const SignIn: React.FC<SignInProps> = ({ onSignIn }) => {
           <div className="logo-wrapper">
             <WoodenShelfLogo size={90} />
           </div>
-          <h1 className="brand-title">ShelfStock Inventory</h1>
+          <h1 className="brand-title">Inventory App</h1>
           <p className="brand-subtitle">4-Tier Storage & Research Catalog</p>
         </div>
 
