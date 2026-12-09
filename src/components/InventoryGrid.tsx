@@ -6,6 +6,7 @@ import { ItemDetailModal } from './ItemDetailModal';
 interface InventoryGridProps {
   items: InventoryItem[];
   onDeleteItem: (id: string) => void;
+  loading?: boolean;
 }
 
 /**
@@ -14,8 +15,25 @@ interface InventoryGridProps {
 export const InventoryGrid: React.FC<InventoryGridProps> = ({
   items,
   onDeleteItem,
+  loading = false,
 }) => {
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+
+  if (loading) {
+    return (
+      <section className="inventory-panel" aria-labelledby="inventory-heading">
+        <div className="section-header-row">
+          <h2 id="inventory-heading" className="section-title">
+            Inventory Grid
+          </h2>
+          <span className="section-badge">Loading</span>
+        </div>
+        <div className="empty-inventory-state" role="status">
+          <p className="empty-state-text">Loading inventory...</p>
+        </div>
+      </section>
+    );
+  }
 
   if (items.length === 0) {
     return (

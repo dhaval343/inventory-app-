@@ -1,16 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Plus, RefreshCw, Save, Tag, AlertCircle } from 'lucide-react';
 import { MAX_CATEGORIES } from '../types/inventory';
+import type { CreateInventoryInput } from '../services/inventoryService';
 
 interface AddItemFormProps {
   categories: string[];
   onAddCategory: (categoryName: string) => { ok: boolean; error?: string };
-  onAddItem: (item: {
-    name: string;
-    category: string;
-    description: string;
-    imageUrl: string;
-  }) => void;
+  onAddItem: (item: CreateInventoryInput) => Promise<void>;
+  isSubmitting: boolean;
 }
 
 /**
@@ -21,6 +18,7 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
   categories,
   onAddCategory,
   onAddItem,
+  isSubmitting,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -28,6 +26,7 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
   const [category, setCategory] = useState<string>(categories[0] ?? 'Other');
   const [description, setDescription] = useState('');
   const [imagePreview, setImagePreview] = useState<string>('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string>('');
 
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -44,6 +43,7 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
       return;
     }
 
+    setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -56,6 +56,7 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
 
   const handleClearImage = () => {
     setImagePreview('');
+    setPhotoFile(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -73,11 +74,11 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
     setCategoryError('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const trimmedName = name.trim();
-    if (!imagePreview) {
+    if (!photoFile || !imagePreview) {
       setFormError('Please capture or choose a photo of the item.');
       return;
     }
@@ -86,17 +87,22 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
       return;
     }
 
-    onAddItem({
-      name: trimmedName,
-      category,
-      description: description.trim(),
-      imageUrl: imagePreview,
-    });
-
-    setName('');
-    setDescription('');
-    handleClearImage();
     setFormError('');
+    try {
+      await onAddItem({
+        name: trimmedName,
+        category,
+        description: description.trim(),
+        photoFile,
+      });
+      setName('');
+      setDescription('');
+      handleClearImage();
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Failed to save inventory item.'
+      );
+    }
   };
 
   return (
@@ -262,9 +268,13 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
           </div>
         )}
 
-        <button type="submit" className="glowing-submit-btn save-item-btn">
+        <button
+          type="submit"
+          className="glowing-submit-btn save-item-btn"
+          disabled={isSubmitting}
+        >
           <Save size={18} />
-          <span>Save Item</span>
+          <span>{isSubmitting ? 'Saving...' : 'Save Item'}</span>
         </button>
       </form>
     </section>

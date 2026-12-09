@@ -1,30 +1,68 @@
-import { useState } from 'react';
-import { SignIn } from './components/SignIn';
+import { useEffect, useState } from 'react';
+import {
+  withAuthenticator,
+  type WithAuthenticatorProps,
+} from '@aws-amplify/ui-react';
+import '@aws-amplify/ui-react/styles.css';
+import {
+  createInventoryItem,
+  listInventoryItems,
+  type InventoryItem,
+} from './services/inventoryService';
 import { Header } from './components/Header';
 import { AddItemForm } from './components/AddItemForm';
 import { InventoryGrid } from './components/InventoryGrid';
 import {
   DEFAULT_CATEGORIES,
   MAX_CATEGORIES,
-  type InventoryItem,
 } from './types/inventory';
 import './App.css';
 
-export function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [currentUser, setCurrentUser] = useState<string>('Researcher');
+export function App({ signOut, user }: WithAuthenticatorProps) {
+  const currentUser =
+    user?.signInDetails?.loginId ?? user?.username ?? 'Researcher';
+
   const [categories, setCategories] = useState<string[]>([
     ...DEFAULT_CATEGORIES,
   ]);
   const [items, setItems] = useState<InventoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSignIn = (username: string) => {
-    setCurrentUser(username);
-    setIsAuthenticated(true);
-  };
+  useEffect(() => {
+    let active = true;
+
+    async function loadItems() {
+      try {
+        setError(null);
+        const loadedItems = await listInventoryItems();
+        if (active) {
+          setItems(loadedItems);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load inventory items.'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadItems();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSignOut = () => {
-    setIsAuthenticated(false);
+    signOut?.();
   };
 
   const handleAddCategory = (
@@ -51,35 +89,25 @@ export function App() {
     return { ok: true };
   };
 
-  const handleAddItem = (newItem: {
+  const handleAddItem = async (newItem: {
     name: string;
     category: string;
     description: string;
-    imageUrl: string;
+    photoFile: File | null;
   }) => {
-    const item: InventoryItem = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`,
-      name: newItem.name,
-      category: newItem.category,
-      description: newItem.description,
-      imageUrl: newItem.imageUrl,
-      userId: currentUser,
-      createdAt: new Date().toISOString(),
-    };
-    setItems((prev) => [item, ...prev]);
+    setSubmitting(true);
+    setError(null);
+    try {
+      const item = await createInventoryItem(newItem);
+      setItems((prev) => [item, ...prev]);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDeleteItem = (id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
   };
-
-  if (!isAuthenticated) {
-    return (
-      <main className="app-main">
-        <SignIn onSignIn={handleSignIn} />
-      </main>
-    );
-  }
 
   return (
     <main className="app-main app-main-workspace">
@@ -91,17 +119,28 @@ export function App() {
           onSignOut={handleSignOut}
         />
 
+        {error && (
+          <div className="form-error-banner" role="alert">
+            {error}
+          </div>
+        )}
+
         <div className="workspace-grid">
           <AddItemForm
             categories={categories}
             onAddCategory={handleAddCategory}
             onAddItem={handleAddItem}
+            isSubmitting={submitting}
           />
-          <InventoryGrid items={items} onDeleteItem={handleDeleteItem} />
+          <InventoryGrid
+            items={items}
+            onDeleteItem={handleDeleteItem}
+            loading={loading}
+          />
         </div>
       </div>
     </main>
   );
 }
 
-export default App;
+export default withAuthenticator(App, { hideSignUp: true });
