@@ -5,9 +5,9 @@ import {
   DeleteCommand,
   DynamoDBDocumentClient,
   PutCommand,
-  ScanCommand,
+  QueryCommand,
   UpdateCommand,
-  type ScanCommandInput,
+  type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 import { DEFAULT_CATEGORIES } from '../types/inventory';
 
@@ -31,7 +31,7 @@ export interface CreateInventoryInput {
 export type UpdateInventoryInput = CreateInventoryInput;
 
 export type InventoryPageKey = NonNullable<
-  ScanCommandInput['ExclusiveStartKey']
+  QueryCommandInput['ExclusiveStartKey']
 >;
 
 export interface InventoryPage {
@@ -49,6 +49,8 @@ function validateCategory(category: string): void {
 
 const region = import.meta.env.VITE_AWS_REGION;
 const tableName = import.meta.env.VITE_DYNAMODB_TABLE_NAME;
+const userIndexName =
+  import.meta.env.VITE_DYNAMODB_USER_INDEX_NAME || 'userId-createdAt-index';
 const bucketName = import.meta.env.VITE_S3_BUCKET_NAME;
 const identityPoolId = import.meta.env.VITE_COGNITO_IDENTITY_POOL_ID;
 
@@ -175,11 +177,12 @@ export async function listInventoryItems(
     const currentUser = await getCurrentUser();
     const docClient = await getDocClient();
     const response = await docClient.send(
-      new ScanCommand({
+      new QueryCommand({
         TableName: tableName,
+        IndexName: userIndexName,
         Limit: INVENTORY_PAGE_SIZE,
         ExclusiveStartKey: startKey,
-        FilterExpression: '#userId = :userId',
+        KeyConditionExpression: '#userId = :userId',
         ExpressionAttributeNames: {
           '#userId': 'userId',
         },
@@ -189,14 +192,16 @@ export async function listInventoryItems(
       })
     );
 
-    const items = ((response.Items ?? []) as InventoryItem[]).map((item) => ({
+    const normalizedItems = ((response.Items ?? []) as InventoryItem[]).map((item) => ({
       ...item,
       category: DEFAULT_CATEGORIES.some((value) => value === item.category)
         ? item.category
         : 'Misc',
     }));
     return {
-      items: items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      items: normalizedItems.sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      ),
       nextKey: response.LastEvaluatedKey,
     };
   } catch (error) {

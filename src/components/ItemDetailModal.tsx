@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Clock, Tag } from 'lucide-react';
 import type { InventoryItem } from '../types/inventory';
 
@@ -91,7 +92,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     }
   );
 
-  return (
+  return createPortal(
     <div
       className="item-modal-backdrop"
       role="dialog"
@@ -150,6 +151,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
