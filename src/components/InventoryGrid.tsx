@@ -1,11 +1,17 @@
 import React, { useState } from 'react';
-import { FolderOpen, Trash2, Clock } from 'lucide-react';
+import { FolderOpen, Trash2, Clock, Pencil } from 'lucide-react';
 import type { InventoryItem } from '../types/inventory';
 import { ItemDetailModal } from './ItemDetailModal';
+import { EditItemModal } from './EditItemModal';
+import type { UpdateInventoryInput } from '../services/inventoryService';
 
 interface InventoryGridProps {
   items: InventoryItem[];
   onDeleteItem: (id: string) => Promise<void>;
+  onUpdateItem: (
+    item: InventoryItem,
+    input: UpdateInventoryInput
+  ) => Promise<void>;
   loading?: boolean;
 }
 
@@ -15,9 +21,11 @@ interface InventoryGridProps {
 export const InventoryGrid: React.FC<InventoryGridProps> = ({
   items,
   onDeleteItem,
+  onUpdateItem,
   loading = false,
 }) => {
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
 
   const handleDeleteItem = async (id: string) => {
@@ -57,10 +65,10 @@ export const InventoryGrid: React.FC<InventoryGridProps> = ({
 
         <div className="empty-inventory-state">
           <FolderOpen size={42} className="empty-state-icon" />
-          <h3 className="empty-state-title">No items captured yet</h3>
+          <h3 className="empty-state-title">No items on this page</h3>
           <p className="empty-state-text">
-            Use the Add Inventory Item form to take a photo and catalog your
-            first item. Items will automatically group by category here.
+            Add an inventory item or use the page controls to browse your
+            inventory.
           </p>
         </div>
       </section>
@@ -140,25 +148,36 @@ export const InventoryGrid: React.FC<InventoryGridProps> = ({
                         </div>
                       </div>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selectedItem?.id === item.id) {
-                          setSelectedItem(null);
-                        }
-                        void handleDeleteItem(item.id);
-                      }}
-                      className="delete-item-btn delete-item-btn-floating"
-                      title={`Remove ${item.name}`}
-                      aria-label={`Remove ${item.name}`}
-                      disabled={deletingItemId === item.id}
-                    >
-                      {deletingItemId === item.id ? (
-                        <span aria-hidden="true">…</span>
-                      ) : (
-                        <Trash2 size={15} />
-                      )}
-                    </button>
+                    <div className="inventory-card-actions">
+                      <button
+                        type="button"
+                        onClick={() => setEditingItem(item)}
+                        className="delete-item-btn"
+                        title={`Edit ${item.name}`}
+                        aria-label={`Edit ${item.name}`}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedItem?.id === item.id) {
+                            setSelectedItem(null);
+                          }
+                          void handleDeleteItem(item.id);
+                        }}
+                        className="delete-item-btn"
+                        title={`Remove ${item.name}`}
+                        aria-label={`Remove ${item.name}`}
+                        disabled={deletingItemId === item.id}
+                      >
+                        {deletingItemId === item.id ? (
+                          <span aria-hidden="true">…</span>
+                        ) : (
+                          <Trash2 size={15} />
+                        )}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -171,6 +190,14 @@ export const InventoryGrid: React.FC<InventoryGridProps> = ({
         item={selectedItem}
         onClose={() => setSelectedItem(null)}
       />
+      {editingItem && (
+        <EditItemModal
+          key={editingItem.id}
+          item={editingItem}
+          onClose={() => setEditingItem(null)}
+          onSave={onUpdateItem}
+        />
+      )}
     </section>
   );
 };

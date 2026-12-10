@@ -1,11 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Plus, RefreshCw, Save, Tag, AlertCircle } from 'lucide-react';
-import { MAX_CATEGORIES } from '../types/inventory';
+import { Camera, RefreshCw, Save, Tag, AlertCircle } from 'lucide-react';
+import { DEFAULT_CATEGORIES } from '../types/inventory';
 import type { CreateInventoryInput } from '../services/inventoryService';
 
 interface AddItemFormProps {
-  categories: string[];
-  onAddCategory: (categoryName: string) => { ok: boolean; error?: string };
   onAddItem: (item: CreateInventoryInput) => Promise<void>;
   isSubmitting: boolean;
 }
@@ -15,8 +13,6 @@ interface AddItemFormProps {
  * local photo preview, custom category creation (max 20), and metadata fields.
  */
 export const AddItemForm: React.FC<AddItemFormProps> = ({
-  categories,
-  onAddCategory,
   onAddItem,
   isSubmitting,
 }) => {
@@ -24,16 +20,11 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<string>(categories[0] ?? 'Other');
+  const [category, setCategory] = useState<string>(DEFAULT_CATEGORIES[0]);
   const [description, setDescription] = useState('');
   const [imagePreview, setImagePreview] = useState<string>('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string>('');
-
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [categoryError, setCategoryError] = useState('');
-
-  const atCategoryLimit = categories.length >= MAX_CATEGORIES;
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -64,18 +55,6 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
     if (galleryInputRef.current) {
       galleryInputRef.current.value = '';
     }
-  };
-
-  const handleCreateCategory = () => {
-    const trimmed = newCategoryName.trim();
-    const result = onAddCategory(trimmed);
-    if (!result.ok) {
-      setCategoryError(result.error ?? 'Unable to add category.');
-      return;
-    }
-    setCategory(trimmed);
-    setNewCategoryName('');
-    setCategoryError('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -203,16 +182,11 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
           </div>
         </div>
 
-        {/* Category Select + Add New Category (Max 20) */}
+        {/* Fixed category selection */}
         <div className="input-group">
-          <div className="password-header-row">
-            <label htmlFor="item-category" className="input-label">
-              Category
-            </label>
-            <span className="category-limit-text">
-              {categories.length} / {MAX_CATEGORIES} max
-            </span>
-          </div>
+          <label htmlFor="item-category" className="input-label">
+            Category
+          </label>
 
           <div className="input-wrapper glowing-input-wrapper">
             <Tag className="input-icon" size={17} />
@@ -222,50 +196,13 @@ export const AddItemForm: React.FC<AddItemFormProps> = ({
               onChange={(e) => setCategory(e.target.value)}
               className="glowing-input glowing-select"
             >
-              {categories.map((cat) => (
+              {DEFAULT_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
               ))}
             </select>
           </div>
-
-          <div className="new-category-row">
-            <div className="input-wrapper glowing-input-wrapper new-category-input-wrap">
-              <input
-                type="text"
-                value={newCategoryName}
-                onChange={(e) => {
-                  setNewCategoryName(e.target.value);
-                  if (categoryError) setCategoryError('');
-                }}
-                placeholder={
-                  atCategoryLimit
-                    ? 'Maximum 20 categories reached'
-                    : 'New category name...'
-                }
-                disabled={atCategoryLimit}
-                aria-label="New category name"
-                className="glowing-input glowing-input-plain"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleCreateCategory}
-              disabled={atCategoryLimit || !newCategoryName.trim()}
-              className="add-category-btn"
-            >
-              <Plus size={16} />
-              <span>Add</span>
-            </button>
-          </div>
-
-          {categoryError && (
-            <div className="capslock-warning" role="alert">
-              <AlertCircle size={14} />
-              <span>{categoryError}</span>
-            </div>
-          )}
         </div>
 
         {/* Description */}

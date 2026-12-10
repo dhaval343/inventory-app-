@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   withAuthenticator,
   type WithAuthenticatorProps,
@@ -6,115 +6,35 @@ import {
 import '@aws-amplify/ui-react/styles.css';
 import {
   createInventoryItem,
-  deleteInventoryItem,
-  listInventoryItems,
-  type InventoryItem,
+  type CreateInventoryInput,
 } from './services/inventoryService';
 import { Header } from './components/Header';
 import { AddItemForm } from './components/AddItemForm';
-import { InventoryGrid } from './components/InventoryGrid';
-import {
-  DEFAULT_CATEGORIES,
-  MAX_CATEGORIES,
-} from './types/inventory';
+import { InventoryPage } from './components/InventoryPage';
+import { SignInFooter, SignInHeader } from './components/SignIn';
+import type { WorkspacePage } from './components/Header';
 import './App.css';
 
 export function App({ signOut, user }: WithAuthenticatorProps) {
   const currentUser =
     user?.signInDetails?.loginId ?? user?.username ?? 'Researcher';
 
-  const [categories, setCategories] = useState<string[]>([
-    ...DEFAULT_CATEGORIES,
-  ]);
-  const [items, setItems] = useState<InventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [activePage, setActivePage] = useState<WorkspacePage>('add');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadItems() {
-      try {
-        setError(null);
-        const loadedItems = await listInventoryItems();
-        if (active) {
-          setItems(loadedItems);
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load inventory items.'
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadItems();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleSignOut = () => {
     signOut?.();
   };
 
-  const handleAddCategory = (
-    rawName: string
-  ): { ok: boolean; error?: string } => {
-    const trimmed = rawName.trim();
-    if (!trimmed) {
-      return { ok: false, error: 'Category name cannot be empty.' };
-    }
-    if (categories.length >= MAX_CATEGORIES) {
-      return {
-        ok: false,
-        error: `Maximum limit of ${MAX_CATEGORIES} categories reached.`,
-      };
-    }
-    const exists = categories.some(
-      (cat) => cat.toLowerCase() === trimmed.toLowerCase()
-    );
-    if (exists) {
-      return { ok: false, error: `"${trimmed}" already exists.` };
-    }
-
-    setCategories((prev) => [...prev, trimmed]);
-    return { ok: true };
-  };
-
-  const handleAddItem = async (newItem: {
-    name: string;
-    category: string;
-    description: string;
-    photoFile: File | null;
-  }) => {
+  const handleAddItem = async (newItem: CreateInventoryInput) => {
     setSubmitting(true);
-    setError(null);
+    setNotice(null);
     try {
-      const item = await createInventoryItem(newItem);
-      setItems((prev) => [item, ...prev]);
+      await createInventoryItem(newItem);
+      setNotice('Item saved. Open Inventory to view or edit it.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleDeleteItem = async (id: string) => {
-    setError(null);
-    try {
-      await deleteInventoryItem(id);
-      setItems((prev) => prev.filter((item) => item.id !== id));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to delete inventory item.'
-      );
     }
   };
 
@@ -123,33 +43,51 @@ export function App({ signOut, user }: WithAuthenticatorProps) {
       <div className="app-shell">
         <Header
           currentUser={currentUser}
-          totalItems={items.length}
-          categoryCount={categories.length}
+          activePage={activePage}
+          onPageChange={setActivePage}
           onSignOut={handleSignOut}
         />
 
-        {error && (
-          <div className="form-error-banner" role="alert">
-            {error}
+        {notice && activePage === 'add' && (
+          <div className="form-success-banner" role="status">
+            {notice}
           </div>
         )}
 
-        <div className="workspace-grid">
+        <div
+          className={`workspace-grid workspace-grid-add${activePage === 'add' ? '' : ' is-hidden'}`}
+          aria-hidden={activePage !== 'add'}
+        >
           <AddItemForm
-            categories={categories}
-            onAddCategory={handleAddCategory}
             onAddItem={handleAddItem}
             isSubmitting={submitting}
           />
-          <InventoryGrid
-            items={items}
-            onDeleteItem={handleDeleteItem}
-            loading={loading}
-          />
         </div>
+
+        {activePage === 'inventory' && <InventoryPage />}
       </div>
     </main>
   );
 }
 
-export default withAuthenticator(App, { hideSignUp: true });
+export default withAuthenticator(App, {
+  hideSignUp: true,
+  components: {
+    SignIn: {
+      Header: SignInHeader,
+      Footer: SignInFooter,
+    },
+  },
+  formFields: {
+    signIn: {
+      username: {
+        label: 'Email address',
+        placeholder: 'Enter your email',
+      },
+      password: {
+        label: 'Password',
+        placeholder: 'Enter your password',
+      },
+    },
+  },
+});

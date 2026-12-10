@@ -6,7 +6,10 @@ import {
   DynamoDBDocumentClient,
   PutCommand,
   ScanCommand,
+  UpdateCommand,
+  type ScanCommandInput,
 } from '@aws-sdk/lib-dynamodb';
+import { DEFAULT_CATEGORIES } from '../types/inventory';
 
 export interface InventoryItem {
   id: string;
@@ -23,6 +26,25 @@ export interface CreateInventoryInput {
   category: string;
   description: string;
   photoFile: File | null;
+}
+
+export type UpdateInventoryInput = CreateInventoryInput;
+
+export type InventoryPageKey = NonNullable<
+  ScanCommandInput['ExclusiveStartKey']
+>;
+
+export interface InventoryPage {
+  items: InventoryItem[];
+  nextKey?: InventoryPageKey;
+}
+
+export const INVENTORY_PAGE_SIZE = 12;
+
+function validateCategory(category: string): void {
+  if (!DEFAULT_CATEGORIES.some((value) => value === category)) {
+    throw new Error('Choose one of the five available inventory categories.');
+  }
 }
 
 const region = import.meta.env.VITE_AWS_REGION;
@@ -95,6 +117,7 @@ async function getDocClient(): Promise<DynamoDBDocumentClient> {
 }
 
 export async function createInventoryItem(input: CreateInventoryInput): Promise<InventoryItem> {
+  validateCategory(input.category);
   const currentUser = await getCurrentUser();
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
@@ -123,7 +146,7 @@ export async function createInventoryItem(input: CreateInventoryInput): Promise<
   const item: InventoryItem = {
     id,
     name: input.name.trim(),
-    category: input.category.trim() || 'General',
+    category: input.category.trim() || DEFAULT_CATEGORIES[0],
     description: input.description.trim(),
     imageUrl,
     userId: currentUser.userId,
@@ -145,17 +168,37 @@ export async function createInventoryItem(input: CreateInventoryInput): Promise<
   return item;
 }
 
-export async function listInventoryItems(): Promise<InventoryItem[]> {
+export async function listInventoryItems(
+  startKey?: InventoryPageKey
+): Promise<InventoryPage> {
   try {
+    const currentUser = await getCurrentUser();
     const docClient = await getDocClient();
     const response = await docClient.send(
       new ScanCommand({
         TableName: tableName,
+        Limit: INVENTORY_PAGE_SIZE,
+        ExclusiveStartKey: startKey,
+        FilterExpression: '#userId = :userId',
+        ExpressionAttributeNames: {
+          '#userId': 'userId',
+        },
+        ExpressionAttributeValues: {
+          ':userId': currentUser.userId,
+        },
       })
     );
 
-    const items = (response.Items ?? []) as InventoryItem[];
-    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const items = ((response.Items ?? []) as InventoryItem[]).map((item) => ({
+      ...item,
+      category: DEFAULT_CATEGORIES.some((value) => value === item.category)
+        ? item.category
+        : 'Misc',
+    }));
+    return {
+      items: items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      nextKey: response.LastEvaluatedKey,
+    };
   } catch (error) {
     throw describeAwsError('DynamoDB inventory load', error);
   }
@@ -163,14 +206,89 @@ export async function listInventoryItems(): Promise<InventoryItem[]> {
 
 export async function deleteInventoryItem(id: string): Promise<void> {
   try {
+    const currentUser = await getCurrentUser();
     const docClient = await getDocClient();
     await docClient.send(
       new DeleteCommand({
         TableName: tableName,
         Key: { id },
+        ConditionExpression: '#userId = :userId',
+        ExpressionAttributeNames: {
+          '#userId': 'userId',
+        },
+        ExpressionAttributeValues: {
+          ':userId': currentUser.userId,
+        },
       })
     );
   } catch (error) {
     throw describeAwsError('DynamoDB item deletion', error);
+  }
+}
+
+export async function updateInventoryItem(
+  item: InventoryItem,
+  input: UpdateInventoryInput
+): Promise<InventoryItem> {
+  validateCategory(input.category);
+  const currentUser = await getCurrentUser();
+  if (item.userId !== currentUser.userId) {
+    throw new Error('You can only edit your own inventory items.');
+  }
+  let imageUrl = item.imageUrl;
+
+  if (input.photoFile) {
+    try {
+      const safeName = input.photoFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const objectKey = `inventory/${currentUser.userId}/${item.id}-${Date.now()}-${safeName}`;
+
+      await uploadData({
+        path: objectKey,
+        data: input.photoFile,
+      }).result;
+
+      const urlResult = await getUrl({ path: objectKey });
+      imageUrl = urlResult.url.toString();
+    } catch (error) {
+      throw describeAwsError('S3 photo update', error);
+    }
+  }
+
+  const updatedItem: InventoryItem = {
+    ...item,
+    name: input.name.trim(),
+    category: input.category,
+    description: input.description.trim(),
+    imageUrl,
+  };
+
+  try {
+    const docClient = await getDocClient();
+    await docClient.send(
+      new UpdateCommand({
+        TableName: tableName,
+        Key: { id: item.id },
+        ConditionExpression: '#userId = :userId',
+        UpdateExpression:
+          'SET #itemName = :name, #category = :category, #description = :description, #imageUrl = :imageUrl',
+        ExpressionAttributeNames: {
+          '#userId': 'userId',
+          '#itemName': 'name',
+          '#category': 'category',
+          '#description': 'description',
+          '#imageUrl': 'imageUrl',
+        },
+        ExpressionAttributeValues: {
+          ':userId': currentUser.userId,
+          ':name': updatedItem.name,
+          ':category': updatedItem.category,
+          ':description': updatedItem.description,
+          ':imageUrl': updatedItem.imageUrl,
+        },
+      })
+    );
+    return updatedItem;
+  } catch (error) {
+    throw describeAwsError('DynamoDB item update', error);
   }
 }

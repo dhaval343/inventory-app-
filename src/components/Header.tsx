@@ -1,12 +1,14 @@
 import React from 'react';
-import { LogOut, Layers, Package } from 'lucide-react';
+import { Archive, LogOut, Layers, Plus } from 'lucide-react';
 import { WoodenShelfLogo } from './WoodenShelfLogo';
-import { MAX_CATEGORIES } from '../types/inventory';
+import { DEFAULT_CATEGORIES, MAX_CATEGORIES } from '../types/inventory';
+
+export type WorkspacePage = 'add' | 'inventory';
 
 interface HeaderProps {
   currentUser: string;
-  totalItems: number;
-  categoryCount: number;
+  activePage: WorkspacePage;
+  onPageChange: (page: WorkspacePage) => void;
   onSignOut: () => void;
 }
 
@@ -16,8 +18,8 @@ interface HeaderProps {
  */
 export const Header: React.FC<HeaderProps> = ({
   currentUser,
-  totalItems,
-  categoryCount,
+  activePage,
+  onPageChange,
   onSignOut,
 }) => {
   return (
@@ -31,13 +33,29 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="header-actions">
-        <div className="header-stat-pill" title="Total logged items">
-          <Package size={15} />
-          <span>{totalItems} {totalItems === 1 ? 'item' : 'items'}</span>
-        </div>
-        <div className="header-stat-pill" title="Active categories out of 20 maximum">
+        <nav className="workspace-nav" aria-label="Inventory views">
+          <button
+            type="button"
+            className={`workspace-nav-button${activePage === 'add' ? ' is-active' : ''}`}
+            onClick={() => onPageChange('add')}
+            aria-pressed={activePage === 'add'}
+          >
+            <Plus size={15} />
+            <span>Add Item</span>
+          </button>
+          <button
+            type="button"
+            className={`workspace-nav-button${activePage === 'inventory' ? ' is-active' : ''}`}
+            onClick={() => onPageChange('inventory')}
+            aria-pressed={activePage === 'inventory'}
+          >
+            <Archive size={15} />
+            <span>Inventory</span>
+          </button>
+        </nav>
+        <div className="header-stat-pill" title="Fixed inventory categories">
           <Layers size={15} />
-          <span>{categoryCount} / {MAX_CATEGORIES} categories</span>
+          <span>{DEFAULT_CATEGORIES.length} / {MAX_CATEGORIES} categories</span>
         </div>
         <button
           type="button"
